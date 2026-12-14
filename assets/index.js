@@ -121,7 +121,7 @@ var et = Ke(Fe => {
                 type: "image/png"
             })]
         }),
-        ms = ["gypsy", "gipsy", "mammy", "agora", "slave", "hussy"],
+        ms = ["gypsy", "gipsy", "mammy", "slave", "hussy"],
         ce = new Set(ms),
         X = wordPick,
         Le = new Set(X),
