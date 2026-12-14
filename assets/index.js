@@ -683,40 +683,75 @@ var et = Ke(Fe => {
         };
         e.beginPath(), e.moveTo(s + o.tl, t), e.lineTo(s + l - o.tr, t), e.quadraticCurveTo(s + l, t, s + l, t + o.tr), e.lineTo(s + l, t + i - o.br), e.quadraticCurveTo(s + l, t + i, s + l - o.br, t + i), e.lineTo(s + o.bl, t + i), e.quadraticCurveTo(s, t + i, s, t + i - o.bl), e.lineTo(s, t + o.tl), e.quadraticCurveTo(s, t, s + o.tl, t), e.closePath(), e.fill()
     }
-    const Ge = (e, s) => {
-            let t = "";
-            e === "daily" ? t = lang.daily + lang.appname + s.seed.toString(10) + `
-` + H(s.answersCorrect[0]) + H(s.answersCorrect[1]) + `
-` + H(s.answersCorrect[2]) + H(s.answersCorrect[3]) : t = lang.practice + lang.appname + `
-` + H(s.answersCorrect[0]) + H(s.answersCorrect[1]) + (" " + s.answers[0].toUpperCase() + " - " + s.answers[1].toUpperCase()) + `
-` + H(s.answersCorrect[2]) + H(s.answersCorrect[3]) + (" " + s.answers[2].toUpperCase() + " - " + s.answers[3].toUpperCase()), t += lang.webaddress;
-            const l = t;
-            t += `
-`;
-            let i = M - 1;
-            s.answersCorrect[0] >= 0 && s.answersCorrect[1] >= 0 && (i = Math.max(s.answersCorrect[0], s.answersCorrect[1]));
-            let n = M - 1;
-            s.answersCorrect[2] >= 0 && s.answersCorrect[3] >= 0 && (n = Math.max(s.answersCorrect[2], s.answersCorrect[3]));
-            for (let o = 0; o <= i; o++) t += me(s.states[0][o]) + " " + me(s.states[1][o]) + `
-`;
-            t += `
-`;
-            for (let o = 0; o <= n; o++) t += me(s.states[2][o]) + " " + me(s.states[3][o]) + `
-`;
-            return [t, l]
+    function resultTitle(mode, game) {
+        return mode === "daily" ? `${lang.daily} ${lang.appname} ${game.seed}` : `${lang.practice} ${lang.appname}`;
+    }
+
+    function resultPreview(text) {
+        const preview = document.createElement("div");
+        for (const line of text.split("\n")) preview.append(line, document.createElement("br"));
+        const link = document.createElement("a");
+        link.href = lang.webaddress;
+        link.textContent = lang.play;
+        link.style.textDecoration = "underline";
+        preview.append(document.createElement("br"), link);
+        return preview;
+    }
+
+    function copyResult(preview, text) {
+        // Plain-text clients discard the anchor, so give them the full URL.
+        const onCopy = event => {
+            if (!event.clipboardData) return;
+            event.clipboardData.setData("text/plain", text + "\n\n" + lang.play + " " + lang.webaddress);
+            event.clipboardData.setData("text/html", preview.innerHTML);
+            event.preventDefault();
+        };
+        document.addEventListener("copy", onCopy);
+        try {
+            window.getSelection().selectAllChildren(preview);
+            alert(document.execCommand("copy") ? lang.copiedresults : lang.errorcopy);
+        } finally {
+            document.removeEventListener("copy", onCopy);
+            window.getSelection().removeAllRanges();
+        }
+    }
+
+    function shareResult(text, files) {
+        const data = { text: text + "\n\n" + lang.play, url: lang.webaddress };
+        if (files) data.files = files;
+        if (!navigator.canShare(data)) {
+            data.text += " " + data.url;
+            delete data.url;
+        }
+        return navigator.share(data).catch(console.error);
+    }
+
+    const Ge = (mode, game) => {
+            const summary = [resultTitle(mode, game)];
+            const grids = [];
+            for (const left of [0, 2]) {
+                const right = left + 1;
+                const a = game.answersCorrect[left], b = game.answersCorrect[right];
+                const answers = mode === "daily" ? "" : " " + game.answers[left].toUpperCase() + " - " + game.answers[right].toUpperCase();
+                summary.push(H(a) + H(b) + answers);
+                const last = a >= 0 && b >= 0 ? Math.max(a, b) : M - 1;
+                const rows = [];
+                for (let row = 0; row <= last; row++) {
+                    rows.push(me(game.states[left][row]) + " " + me(game.states[right][row]));
+                }
+                grids.push(rows.join("\n"));
+            }
+            const header = summary.join("\n");
+            return [header + "\n" + grids.join("\n\n"), header];
         },
         he = (e, s, t) => Ce(Fe, null, function*() {
             const [l, i] = Ge(e, s);
-            if (L("event", "share", {
+            L("event", "share", {
                     mode: e,
                     share_type: t,
                     daily_seed: e === "daily" ? s.seed : void 0
-                }), t === "clipboard") navigator.clipboard.writeText(l).then(() => alert(lang.copiedresults)).catch(n => {
-                console.error(n), alert(lang.errorcopy)
-            });
-            else if (t === "share") navigator.share({
-                text: l
-            }).catch(n => console.error(n));
+                });
+            if (t === "share") shareResult(l);
             else if (t === "image" || t === "image_save") {
                 const n = document.createElement("canvas");
                 n.style.display = "none";
@@ -742,7 +777,7 @@ var et = Ke(Fe => {
                     f++
                 }
                 y.font = a * m + "px Arial", y.textAlign = "center", y.textBaseline = "alphabetic", y.fillStyle = "#ffffff";
-                const j = e === "daily" ? lang.daily + lang.appname + " #" + s.seed.toString(10) : lang.practice + lang.appname;
+                const j = resultTitle(e, s);
                 let b = y.measureText(j),
                     x = b.actualBoundingBoxAscent;
                 y.fillText(j, n.width / 2, f * (a + r) + a - (a - x) / 2, n.width - h * 2), f++;
@@ -764,7 +799,6 @@ var et = Ke(Fe => {
                     }
                     f++
                 }
-                y.textAlign = "center", y.textBaseline = "middle", y.fillStyle = "#ffffff", y.fillText(lang.webaddress, n.width / 2, f * (a + r) + a / 2, n.width), f++;
                 for (let z = 0; z <= c; z++) {
                     p = 0;
                     let w = s.states[2][z];
@@ -772,20 +806,18 @@ var et = Ke(Fe => {
                     for (w = s.states[3][z], p = 6; p < Z + 6; p++) y.fillStyle = ge(w == null ? void 0 : w[p - 6]), le(y, p * (a + r), f * (a + r), a, a, u);
                     f++
                 }
+                y.textAlign = "center", y.textBaseline = "middle", y.fillStyle = "#ffffff", y.fillText(lang.webaddress, n.width / 2, f * (a + r) + a / 2, n.width), f++;
                 const C = yield new Promise(z => n.toBlob(z));
                 if (!C) return;
-                const I = lang.appname`-${e==="daily"?"daily":"practice"}-${s.seed}.png`,
+                const I = `${lang.appname}-${e==="daily"?"daily":"practice"}-${s.seed}.png`,
                     A = new File([C], I, {
                         type: "image/png"
                     });
-                t === "image" ? navigator.share({
-                    files: [A],
-                    text: i
-                }).catch(z => console.error(z)) : t === "image_save" && Ye.saveAs(A, I)
+                t === "image" ? shareResult(i, [A]) : t === "image_save" && Ye.saveAs(A, I)
             }
         }),
         na = k('<button type="button"></button>'),
-        da = k('<div class="flex flex-col rounded-t-lg text-center bg-gray-300 dark:bg-gray-900 border-t-2 p-4 border-white dark:border-gray-800"><div class="text-2xl flex"><div class="flex flex-1 justify-end items-center"><span class="mr-4"></span><span class="font-[Arial]"></span></div><div class="flex flex-1 justify-start items-center"><span class="font-[Arial]"></span><span class="ml-4"></span></div></div><div class="text-2xl flex"><div class="flex flex-1 justify-end items-center"><span class="mr-4"></span><span class="font-[Arial]"></span></div><div class="flex flex-1 justify-start items-center"><span class="font-[Arial]"></span><span class="ml-4"></span></div></div><div class="flex items-center justify-center mt-2"></div><textarea class="font-[Courier] w-[100%] text-sm text-black dark:text-white bg-white dark:bg-gray-800 text-center rounded-lg mt-2 resize-none" rows="8" readonly></textarea></div>'),
+        da = k('<div class="flex flex-col rounded-t-lg text-center bg-gray-300 dark:bg-gray-900 border-t-2 p-4 border-white dark:border-gray-800"><div class="text-2xl flex"><div class="flex flex-1 justify-end items-center"><span class="mr-4"></span><span class="font-[Arial]"></span></div><div class="flex flex-1 justify-start items-center"><span class="font-[Arial]"></span><span class="ml-4"></span></div></div><div class="text-2xl flex"><div class="flex flex-1 justify-end items-center"><span class="mr-4"></span><span class="font-[Arial]"></span></div><div class="flex flex-1 justify-start items-center"><span class="font-[Arial]"></span><span class="ml-4"></span></div></div><div class="flex items-center justify-center mt-2"></div><div class="font-[Courier] w-[100%] text-sm text-black dark:text-white bg-white dark:bg-gray-800 text-center rounded-lg mt-2" style="max-height:12em;overflow:auto;user-select:text"></div></div>'),
         ua = k('<div class="flex items-center justify-center"><div class="ml-2">' + lang.share + '</div></div>'),
         ca = k('<div class="inline-flex" role="group"><button type="button" class="ml-2 text-lg min-h-[50px] text-white bg-blue-800 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-l-lg px-4 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800 border-r-[1px] border-gray-400"><div class="flex items-center justify-center"><div class="ml-2">' + lang.shareimage + '</div></div></button><button type="button" class="text-lg min-h-[50px] text-white bg-blue-800 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-r-lg px-4 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"></button></div>'),
         ma = k('<div class="flex items-center justify-center"><div class="ml-2">' + lang.saveimage + '</div></div>'),
@@ -856,13 +888,7 @@ var et = Ke(Fe => {
                                     share_type: "clipboard",
                                     daily_seed: e.mode === "daily" ? s[e.mode].seed : void 0
                                 }), o(!0);
-                                const R = l();
-                                if (R) {
-                                    R.select(), document.execCommand("copy");
-                                    const D = window.getSelection && window.getSelection();
-                                    D && D.removeAllRanges(), R.blur()
-                                }
-                                alert(lang.copiedresults)
+                                copyResult(l(), c())
                             },
                             get children() {
                                 const R = ga.cloneNode(!0),
@@ -871,7 +897,7 @@ var et = Ke(Fe => {
                             }
                         })), q
                     })()
-                })(), E), i(E), d(E, c), $(v => {
+                })(), E), i(E), d(E, () => resultPreview(c())), $(v => {
                     const q = {
                             "text-green-600 dark:text-green-500": s[e.mode].answersCorrect[0] >= 0,
                             "text-rose-600": s[e.mode].answersCorrect[0] < 0
